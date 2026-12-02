@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mivanes Cargo</title>
+<style>
+:root{--p:rgba(255,255,255,.9);--f:#14161a;--a:#ff7a00;--sb:calc(env(safe-area-inset-bottom,0px) + 14px);--st:calc(env(safe-area-inset-top,0px) + 8px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--p:rgba(22,24,30,.9);--f:#fff}}
+:root[data-theme="dark"]{--p:rgba(22,24,30,.9);--f:#fff}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#222;font:600 13px system-ui,sans-serif;color:var(--f)}
+canvas.g{position:fixed;inset:0;width:100%;height:100%;display:block}
+.p{background:var(--p);border-radius:12px;padding:6px 10px}
+#hud{position:fixed;left:8px;top:var(--st);width:min(62vw,340px);display:flex;flex-direction:column;gap:6px}
+#bar{height:8px;background:#8886;border-radius:4px;overflow:hidden;margin-top:4px}#bi{height:100%;width:0;background:#2ecc71}
+#mm{position:fixed;right:8px;top:var(--st);border-radius:10px;border:2px solid var(--p)}
+#ts{position:fixed;left:50%;top:42%;transform:translateX(-50%);opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:90vw}
+.b{position:fixed;width:56px;height:56px;border-radius:50%;background:var(--p);border:0;font-size:22px;color:var(--f);padding:0}
+.b:active{background:var(--a)}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center}
+#ov *{touch-action:auto}
+.c{max-width:min(92vw,420px);max-height:86vh;overflow:auto;padding:14px 18px;font-weight:500;line-height:1.45}
+.c h2,.c h3{margin:.3em 0}
+.bt{background:var(--a);color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;margin:2px}
+</style></head><body>
+<div id="hud"><div class="p"><div id="hm"></div><div id="hl"></div><div id="hdt"></div><div id="bar"><div id="bi"></div></div></div><div class="p" id="hj"></div></div>
+<canvas id="mm" width="110" height="110"></canvas>
+<div class="p" id="ts"></div>
+<button class="b" data-k="l" style="left:12px;bottom:var(--sb)">◀</button>
+<button class="b" data-k="r" style="left:78px;bottom:var(--sb)">▶</button>
+<button class="b" data-k="u" style="right:12px;bottom:calc(var(--sb) + 64px)">▲</button>
+<button class="b" data-k="d" style="right:12px;bottom:var(--sb)">▼</button>
+<button class="b" id="bE" style="right:78px;bottom:var(--sb)">E</button>
+<button class="b" id="bR" style="right:78px;bottom:calc(var(--sb) + 64px)">🔧</button>
+<button class="b" id="bG" style="right:78px;bottom:calc(var(--sb) + 128px)">🏠</button>
+<button class="b" id="bV" style="right:12px;bottom:calc(var(--sb) + 128px)">📷</button>
+<div id="ov"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+const rp=n=>'Rp'+n.toLocaleString('id-ID');
+const VS=[{n:'Mitsabishi Kolt Disel',d:'Skala sedang · lincah & irit',max:26,acc:18,turn:2.1,r:3.2,col:'#ff7a00',cab:'#f2f2f2'},
+{n:'Hineu Rangker Tronton',d:'Skala besar · berat & gagah',max:21,acc:12,turn:1.5,r:4.6,col:'#f2f2f2',cab:'#1f4fd1'}];
+const CARGO=['📦 Paket','🍚 Beras','🛵 Motor','🐔 Ayam hidup','🧊 Kulkas','🎹 Piano','🛋️ Sofa','🐄 Sapi','🚗 Mobil bekas','🧱 Semen','⛽ BBM','🥭 Buah segar','👕 Pakaian','💻 Laptop','🏗️ Besi beton','🐟 Ikan segar','🥚 Telur','💊 Obat-obatan','🎤 Sound system','🪑 Mebel'];
+const CS=[
+{n:'Indonesia',f:'🇮🇩',gr:'#6f9a5a',sky:'#9fd3f0',h:34,pal:['#d9c7a3','#c75b39','#e8e4da','#7f9fb5','#b8b2a7'],L:[['Monumen Nasional (Monas)','mon','#d9d9d9'],['Candi Borobudur','step','#8f8576'],['Bandara Soekarno-Hatta','air','#8ab4d8'],['Pelabuhan Tanjung Priok','port','#c9302c'],['Stadion Gelora Bung Karno','stad','#e03a3a'],['Pasar Tanah Abang','hall','#e8a33d']]},
+{n:'Malaysia',f:'🇲🇾',gr:'#7aa060',sky:'#a5d8f0',h:40,pal:['#e8e0d0','#c9d1d9','#d98c5f','#8aa6c1','#f0e6c8'],L:[['Menara Kembar Petronas','twin','#c9d1d9'],['Masjid Putra','dome','#f1a7b8'],['Bandara KLIA','air','#a9c4e0'],['Pelabuhan Klang','port','#2a6fb5'],['Batu Caves','statue','#e2b53a'],['Suria KLCC','mall','#d9dee3']]},
+{n:'Singapura',f:'🇸🇬',gr:'#5fae78',sky:'#b5e0f5',h:60,pal:['#dfe6ea','#a9bfcc','#f2f2f2','#8fb0c4','#c8d6df'],L:[['Marina Bay Sands','sands','#d8dcdf'],['Gardens by the Bay','mall','#3fae5a'],['Bandara Changi','air','#9cc4e6'],['Pelabuhan Tuas','port','#1f7a8c'],['Patung Merlion','statue','#e8e8e8'],['Esplanade','dome','#c9a227']]},
+{n:'Brunei',f:'🇧🇳',gr:'#7da562',sky:'#a8dcef',h:22,pal:['#f0e8d0','#e5c04b','#d6c7a1','#c9b88c','#8a6a44'],L:[['Masjid Omar Ali Saifuddien','dome','#ffffff'],['Istana Nurul Iman','hall','#e5c04b'],['Bandara Internasional Brunei','air','#9cc4e6'],['Pelabuhan Muara','port','#3a7ca5'],['Kampong Ayer','hall','#8a6a44'],['The Mall Gadong','mall','#e8d9b5']]},
+{n:'Timor Leste',f:'🇹🇱',gr:'#8aa05a',sky:'#9fd0ea',h:20,pal:['#e0d3b8','#c0392b','#d4c9a8','#8c7b5a','#b0a07a'],L:[['Cristo Rei Dili','statue','#ffffff'],['Palacio do Governo','hall','#d4c9a8'],['Bandara Nicolau Lobato','air','#9cc4e6'],['Pelabuhan Dili','port','#b03a2e'],['Pasar Taibessi','hall','#e59866'],['Gereja Motael','dome','#f2e8d5']]},
+{n:'Filipina',f:'🇵🇭',gr:'#76a35e',sky:'#a2d6f0',h:38,pal:['#e8d8b0','#c9a66b','#d98c5f','#a9b9c4','#f0e0c0'],L:[['Monumen Rizal','mon','#cfcfcf'],['Intramuros','hall','#b59a6b'],['Mall of Asia','mall','#4aa3ff'],['Bandara NAIA','air','#9cc4e6'],['Pelabuhan Manila','port','#d35400'],['Katedral Manila','dome','#c9b9a0']]},
+{n:'Papua Nugini',f:'🇵🇬',gr:'#5d8f4a',sky:'#9ad0e8',h:18,pal:['#c9b38a','#8a6a44','#d6c7a1','#a07c52','#e0d0a8'],L:[['Gedung Parlemen Nasional','hall','#b06a3b'],['Pelabuhan Port Moresby','port','#2a6fb5'],['Bandara Jacksons','air','#9cc4e6'],['Pasar Gordon','hall','#e59866'],['Stadion Sir John Guise','stad','#c0392b'],['Bukit Paga','statue','#e8e8e8']]}];
+
+// ---------- three ----------
+const R=new THREE.WebGLRenderer({antialias:true});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.domElement.className='g';R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(R.domElement);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(62,1,.3,900);
+sc.add(new THREE.HemisphereLight(0xffffff,0x667788,.95));const sun=new THREE.DirectionalLight(0xfff1d6,.75);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;const sh=sun.shadow.camera;sh.left=sh.bottom=-110;sh.right=sh.top=110;sh.near=10;sh.far=400;sc.add(sun,sun.target);
+function rs(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
+const M={},mat=c=>M[c]||(M[c]=new THREE.MeshLambertMaterial({color:c}));
+function add(g,t,c,x,y,z,a,b,d){const geo=t=='b'?new THREE.BoxGeometry(a,b,d):t=='c'?new THREE.CylinderGeometry(a,b,d,16):new THREE.SphereGeometry(a,16,12);const m=new THREE.Mesh(geo,mat(c));m.castShadow=m.receiveShadow=true;m.position.set(x,y,z);g.add(m);return m}
+const T={
+mon:(g,c)=>{add(g,'b','#e0e0e0',0,2,0,30,4,30);add(g,'c',c,0,22,0,1.5,3.5,36);add(g,'s','#ffcc00',0,41.5,0,3.2);return[15,15]},
+step:(g,c)=>{add(g,'b',c,0,2,0,34,4,34);add(g,'b',c,0,6,0,26,4,26);add(g,'b',c,0,10,0,18,4,18);add(g,'c',c,0,15,0,1,5,6);return[17,17]},
+air:(g,c)=>{add(g,'b',c,0,3,0,46,6,20);add(g,'c','#ddd',18,15,-4,2.5,3,24);add(g,'b','#9fd0ff',0,6.2,0,46,.4,20);return[23,10]},
+port:(g,c)=>{for(let i=0;i<8;i++)add(g,'b',[c,'#d33','#2a6','#fc3'][i%4],-20+(i%4)*13,3+(i>3?6:0),0,11,6,20);return[26,10]},
+dome:(g,c)=>{add(g,'b',c,0,5,0,26,10,26);add(g,'s','#f5c518',0,10,0,9);add(g,'c','#fff',14,16,14,1,1.5,32);return[15,15]},
+twin:(g,c)=>{add(g,'c',c,-7,30,0,5,6,60);add(g,'c',c,7,30,0,5,6,60);add(g,'b',c,0,32,0,10,2.5,3);add(g,'c',c,-7,63,0,.3,1,6);add(g,'c',c,7,63,0,.3,1,6);return[14,7]},
+mall:(g,c)=>{add(g,'b',c,0,4,0,44,8,28);add(g,'s','#4aa3ff',0,12,0,7);return[22,14]},
+stad:(g,c)=>{add(g,'c',c,0,5,0,22,22,10);add(g,'c','#2d8a3a',0,10.2,0,17,17,.5);return[22,22]},
+statue:(g,c)=>{add(g,'c','#4a8f3c',0,5,0,10,18,10);add(g,'b',c,0,15,0,2.5,12,2.5);add(g,'b',c,0,18,0,14,1.2,1.2);return[10,10]},
+hall:(g,c)=>{add(g,'b',c,0,5,0,40,10,24);add(g,'b','#fff',0,11,0,42,2,26);for(let i=0;i<6;i++)add(g,'c','#eee',-17+i*6.8,5,13,1,1,10);return[21,13]},
+sands:(g,c)=>{for(let i=0;i<3;i++)add(g,'b',c,-14+i*14,15,0,10,30,16);add(g,'b','#ddd',0,31.5,0,42,3,12);return[21,8]}};
+const WT=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const t=c.getContext('2d');t.fillStyle='#fff';t.fillRect(0,0,64,64);t.fillStyle='#5f7690';for(let i=0;i<2;i++)for(let j=0;j<2;j++)t.fillRect(6+i*32,6+j*32,20,22);const x=new THREE.CanvasTexture(c);x.wrapS=x.wrapT=THREE.RepeatWrapping;return x})();
+function bld(g,c,x,z,w,h,d){const t=WT.clone();t.needsUpdate=true;t.repeat.set(Math.max(1,Math.round(w/8)),Math.max(1,Math.round(h/8)));const m=add(g,'b',c,x,h/2,z,w,h,d);m.material=new THREE.MeshLambertMaterial({color:c,map:t});return m}
+let W,cols=[],places=[],ci=0;
+function build(i){ci=i;if(W)sc.remove(W);W=new THREE.Group();sc.add(W);cols=[];places=[];const C=CS[i];
+sc.background=new THREE.Color(C.sky);sc.fog=new THREE.Fog(C.sky,120,450);
+add(W,'b',C.gr,0,-.2,0,700,.4,700);
+for(let k=-3;k<=3;k++){add(W,'b','#3b3d44',k*80,0,0,16,.1,500);add(W,'b','#3b3d44',0,0,k*80,500,.1,16);add(W,'b','#e8d56a',k*80,.03,0,.5,.1,500);add(W,'b','#e8d56a',0,.03,k*80,500,.1,.5)}
+const LP=[[0,0],[5,0],[0,5],[5,5],[1,3],[4,2]];
+for(let a=0;a<6;a++)for(let b=0;b<6;b++){const cx=-200+a*80,cz=-200+b*80;add(W,'b','#9a9a96',cx,.06,cz,64,.1,64);for(const[ox,oz]of[[-31,-31],[31,-31],[-31,31],[31,31]]){add(W,'c','#6b4a2b',cx+ox,2,cz+oz,.4,.5,4);add(W,'s','#3f8f3a',cx+ox,5.5,cz+oz,2.6)}for(const[ox,oz]of[[-31,0],[31,0],[0,-31],[0,31]]){add(W,'c','#555',cx+ox,4,cz+oz,.2,.2,8);add(W,'s','#fff6c0',cx+ox,8.2,cz+oz,.6)}
+const k=LP.findIndex(p=>p[0]==a&&p[1]==b);
+if(k>=0||(a==2&&b==2)){const g=new THREE.Group();g.position.set(cx,0,cz);W.add(g);const L=k>=0?C.L[k]:['Gudang','hall','#ff7a00'];const[hx,hz]=T[L[1]](g,L[2]);cols.push({x:cx,z:cz,hx,hz});if(k>=0)places.push({n:L[0],x:cx,z:cz+40});continue}
+for(let q=0;q<4;q++){if(Math.random()<.2)continue;const w=rnd(20,27),d=rnd(20,27),h=rnd(8,C.h),x=cx+(q%2?16:-16),z=cz+(q>1?16:-16);bld(W,pick(C.pal),x,z,w,h,d);cols.push({x,z,hx:w/2,hz:d/2})}}}
+// ---------- vehicles ----------
+function lab(g,v,len,h,x,y,z,ry){const c=document.createElement('canvas');c.width=256;c.height=64;const t=c.getContext('2d');t.fillStyle=v.col;t.fillRect(0,0,256,64);t.fillStyle=v.col=='#f2f2f2'?'#ff7a00':'#fff';t.font='bold 34px sans-serif';t.textAlign='center';t.fillText('MIVANES CARGO',128,44);const m=new THREE.Mesh(new THREE.PlaneGeometry(len,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));m.position.set(x,y,z);m.rotation.y=ry;g.add(m)}
+function makeCar(i){const v=VS[i],g=new THREE.Group(),big=i==1;
+if(big){add(g,'b','#222',0,1,-1,3,.7,17);add(g,'b',v.cab,0,2.8,5.5,3.4,3.4,3);add(g,'b','#79c0ff',0,3.4,7.02,3,1.3,.1);add(g,'b',v.col,0,3.7,-3,3.8,4.8,12);lab(g,v,10,1.8,1.93,3.7,-3,Math.PI/2);lab(g,v,10,1.8,-1.93,3.7,-3,-Math.PI/2);[6,.5,-3.5,-8].forEach(z=>{[-1.8,1.8].forEach(x=>{const w=add(g,'c','#111',x,1.1,z,1.1,1.1,.8);w.rotation.z=Math.PI/2})})}
+else{add(g,'b','#222',0,1,0,3,.6,9);add(g,'b',v.cab,0,2.5,3,3.2,2.8,2.6);add(g,'b','#79c0ff',0,3.1,4.32,2.8,1.2,.1);add(g,'b',v.col,0,3.3,-1.5,3.6,4,6.4);lab(g,v,5.6,1.6,1.82,3.3,-1.5,Math.PI/2);lab(g,v,5.6,1.6,-1.82,3.3,-1.5,-Math.PI/2);[3.2,-3].forEach(z=>{[-1.7,1.7].forEach(x=>{const w=add(g,'c','#111',x,1.1,z,1.1,1.1,.8);w.rotation.z=Math.PI/2})})}
+return g}
+const car={x:0,z:0,r:Math.PI,s:0,m:null},me={x:0,z:0,r:0,in:true,m:new THREE.Group()};
+add(me.m,'b','#ff7a00',0,1.4,0,1.2,1.6,.8);add(me.m,'s','#f1c27d',0,2.7,0,.5);add(me.m,'b','#1d3557',0,.4,0,1,.8,.6);me.m.scale.setScalar(.75);sc.add(me.m);
+function setCar(i){if(car.m)sc.remove(car.m);car.m=makeCar(i);sc.add(car.m)}
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(4,4,40,24,1,true),new THREE.MeshBasicMaterial({color:'#ffd400',transparent:true,opacity:.4,side:2}));sc.add(beam);
+// ---------- state ----------
+let S,J,K={},paused=true,shake=0,tt,last=0,CM=0;
+const lv=()=>Math.min(7,1+Math.floor(S.del/3)),dm=()=>S.d[S.veh];
+function init(){S={money:1000000,score:0,del:0,own:[0],veh:0,d:[0,0],over:false};build(0);car.x=car.z=0;car.r=Math.PI;car.s=0;me.in=true;setCar(0);newJob()}
+function toast(t){const e=$('ts');e.textContent=t;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,2200)}
+function newJob(){const to=pick(places);let from;do{from=pick(places)}while(from==to);const o=me.in?car:me,dist=Math.hypot(o.x-from.x,o.z-from.z)+Math.hypot(from.x-to.x,from.z-to.z),km=dist/10;J={cargo:pick(CARGO),from,to,st:0,km,t:10+km*.9}}
+function hit(o,r){let h=0;for(const c of cols){const dx=o.x-c.x,dz=o.z-c.z,ex0=dx-Math.max(-c.hx,Math.min(c.hx,dx)),ez0=dz-Math.max(-c.hz,Math.min(c.hz,dz)),d2=ex0*ex0+ez0*ez0;if(d2<r*r){h=1;if(d2<1e-6){o.x=c.x+(dx>=0?1:-1)*(c.hx+r);continue}const d=Math.sqrt(d2);o.x+=ex0/d*(r-d);o.z+=ez0/d*(r-d)}}
+const B=244;if(Math.abs(o.x)>B||Math.abs(o.z)>B){o.x=Math.max(-B,Math.min(B,o.x));o.z=Math.max(-B,Math.min(B,o.z));h=1}return h}
+function update(dt){const v=VS[S.veh],dead=dm()>=100,ok=me.in&&!dead;
+if(ok&&K.u)car.s+=v.acc*dt;else if(ok&&K.d)car.s-=(car.s>0?v.acc*2.2:v.acc*.7)*dt;else car.s*=1-Math.min(1,(ok?1.3:2.5)*dt);
+car.s=Math.max(-v.max*.4,Math.min(v.max,car.s));
+car.r+=(ok?((K.l?1:0)-(K.r?1:0)):0)*v.turn*dt*Math.max(-1,Math.min(1,car.s/8));
+car.x+=Math.sin(car.r)*car.s*dt;car.z+=Math.cos(car.r)*car.s*dt;
+if(hit(car,v.r)){const imp=Math.abs(car.s);if(imp>7){S.d[S.veh]=Math.min(100,dm()+imp*.9);shake=.5;toast(dm()>=100?'💥 Mobil rusak total! Tekan 🔧 ('+rp(100000)+')':'💥 Tabrakan! Mobil rusak')}car.s*=-.3}
+if(!me.in){me.r+=((K.l?1:0)-(K.r?1:0))*2.4*dt;const mv=(K.u?1:0)-(K.d?.6:0);me.x+=Math.sin(me.r)*mv*11*dt;me.z+=Math.cos(me.r)*mv*11*dt;me.m.rotation.y=me.r;hit(me,1.2)}
+car.m.position.set(car.x,0,car.z);car.m.rotation.y=car.r;me.m.visible=!me.in;if(!me.in)me.m.position.set(me.x,0,me.z);
+// job
+J.t-=dt;const tg=J.st?J.to:J.from;beam.position.set(tg.x,20,tg.z);beam.material.color.set(J.st?'#2ecc71':'#ffd400');
+if(me.in&&Math.hypot(car.x-tg.x,car.z-tg.z)<10){if(!J.st){J.st=1;toast('✅ Muatan diambil! Antar ke tujuan')}else{const o=lv();S.money+=10000000;S.score+=10;S.del++;toast('🎉 Berhasil! +'+rp(10000000)+' & +10 skor');if(lv()>o)setTimeout(()=>toast('⭐ Level '+lv()+'! '+CS[lv()-1].f+' '+CS[lv()-1].n+' terbuka (buka 🏠)'),2300);newJob()}}
+if(J.t<=0){S.over=true;paused=true;show('<h2>⏱️ GAME OVER</h2><p>Waktu pengiriman habis!</p><p>Pengiriman berhasil: '+S.del+'<br>Level: '+lv()+'</p><button class=bt onclick="init();closeOv()">Main lagi</button>')}
+shake*=.9;const f=me.in?car:me,fr=me.in?car.r:me.r,fx=Math.sin(fr),fz=Math.cos(fr);let tg2;
+if(CM==1){const e=me.in?(S.veh?5.4:4.4):2.1,fw=me.in?(S.veh?5.5:3):.3;cam.position.set(f.x+fx*fw,e,f.z+fz*fw);tg2=new THREE.Vector3(f.x+fx*(fw+30),e-.3,f.z+fz*(fw+30))}
+else{const d=me.in?(S.veh?19:14):6,h=me.in?(S.veh?9:7):3.4;cam.position.lerp(new THREE.Vector3(f.x-fx*d,h,f.z-fz*d),.14);tg2=new THREE.Vector3(f.x+fx*12,me.in?3:2.2,f.z+fz*12)}
+cam.position.x+=rnd(-1,1)*shake;cam.lookAt(tg2);sun.position.set(f.x-50,100,f.z+40);sun.target.position.set(f.x,0,f.z);me.m.visible=!me.in&&CM!=1}
+function hud(){const C=CS[ci];$('hm').textContent='💰 '+rp(S.money)+'  ⭐ '+S.score+' skor';$('hl').textContent='Lv '+lv()+' · '+C.f+' '+C.n+' · '+VS[S.veh].n;
+$('hdt').textContent='🔧 Kerusakan '+Math.round(dm())+'%';$('bi').style.width=dm()+'%';$('bi').style.background=dm()>70?'#e74c3c':dm()>35?'#f1c40f':'#2ecc71';
+const tg=J.st?J.to:J.from,t=Math.max(0,J.t);$('hj').innerHTML='<b>Mivanes Cargo</b> · '+J.cargo+'<br>'+(J.st?'🟢 Antar ke ':'🟡 Ambil di ')+'<b>'+tg.n+'</b><br>'+J.km.toFixed(0)+' km · <b style="color:'+(t<10?'#e74c3c':'inherit')+'">⏱️ '+t.toFixed(0)+' dtk</b>'+(me.in?'':'<br>🚶 Jalan kaki — dekati mobil lalu tekan E')}
+const mc=$('mm').getContext('2d'),mk=110/500;
+function mini(){const f=me.in?car:me,fr=me.in?car.r:me.r,k=.55,th=fr-Math.PI;mc.save();mc.fillStyle=CS[ci].gr;mc.fillRect(0,0,110,110);mc.translate(55,55);mc.rotate(th);mc.translate(-f.x*k,-f.z*k);mc.fillStyle='#444';cols.forEach(c=>mc.fillRect((c.x-c.hx)*k,(c.z-c.hz)*k,c.hx*2*k,c.hz*2*k));mc.fillStyle='#fff';places.forEach(p=>{mc.beginPath();mc.arc(p.x*k,p.z*k,2,0,7);mc.fill()});mc.restore();
+const tg=J.st?J.to:J.from,dx=tg.x-f.x,dz=tg.z-f.z,lx=dx*Math.cos(th)-dz*Math.sin(th),ly=dx*Math.sin(th)+dz*Math.cos(th),s=Math.min(1,46/(Math.hypot(lx,ly)*k||1));mc.fillStyle=J.st?'#2ecc71':'#ffd400';mc.beginPath();mc.arc(55+lx*k*s,55+ly*k*s,5,0,7);mc.fill();mc.fillStyle='#ff3b3b';mc.beginPath();mc.moveTo(55,47);mc.lineTo(50,61);mc.lineTo(60,61);mc.fill()}
+function mini0(){mc.fillStyle=CS[ci].gr;mc.fillRect(0,0,110,110);mc.fillStyle='#444';cols.forEach(c=>mc.fillRect((c.x-c.hx+250)*mk,(c.z-c.hz+250)*mk,c.hx*2*mk,c.hz*2*mk));
+const dot=(x,z,r,c)=>{mc.fillStyle=c;mc.beginPath();mc.arc((x+250)*mk,(z+250)*mk,r,0,7);mc.fill()};places.forEach(p=>dot(p.x,p.z,2,'#fff'));const tg=J.st?J.to:J.from;dot(tg.x,tg.z,4,J.st?'#2ecc71':'#ffd400');dot(car.x,car.z,3,'#ff3b3b');if(!me.in)dot(me.x,me.z,2,'#00bfff')}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused)update(dt);hud();mini();R.render(sc,cam)}
+// ---------- ui ----------
+function show(h){$('ov').innerHTML='<div class="p c">'+h+'</div>';$('ov').style.display='flex';paused=true}
+function closeOv(){$('ov').style.display='none';paused=S.over}
+function garage(){let h='<h3>🏠 Garasi Mivanes Cargo</h3><p>⭐ Skor: '+S.score+' (1 mobil = 100 skor)</p>';
+VS.forEach((v,i)=>{h+='<p><b>'+v.n+'</b><br>'+v.d+'<br>'+(S.own.includes(i)?'<button class=bt onclick="pickV('+i+')">'+(S.veh==i?'✔ Dipakai':'Pakai')+'</button>':'<button class=bt onclick="pickV('+i+')">Beli 100 skor</button>')+'</p>'});
+h+='<h3>🗺️ Pilih negara</h3>';CS.forEach((c,i)=>{h+=i<lv()?'<button class=bt onclick="goC('+i+')">'+c.f+' '+c.n+(i==ci?' ✔':'')+'</button>':'<button class=bt disabled style="opacity:.4">🔒 Lv '+(i+1)+'</button>'});
+show(h+'<p><button class=bt onclick="closeOv()">Tutup</button></p>')}
+function pickV(i){if(!S.own.includes(i)){if(S.score<100){toast('Skor belum cukup (butuh 100)');return garage()}S.score-=100;S.own.push(i)}S.veh=i;setCar(i);garage()}
+function goC(i){build(i);car.x=car.z=0;car.r=Math.PI;car.s=0;me.in=true;newJob();closeOv()}
+function act(){if(paused)return;const r=VS[S.veh].r;if(me.in){me.in=false;me.r=car.r;me.x=car.x+Math.cos(car.r)*(r+2.5);me.z=car.z-Math.sin(car.r)*(r+2.5);hit(me,1.2)}else if(Math.hypot(me.x-car.x,me.z-car.z)<r+7)me.in=true;else toast('Terlalu jauh dari mobil')}
+function repair(){if(paused)return;if(dm()<=0)return toast('Mobil masih sehat');if(S.money<100000)return toast('Uang kurang untuk perbaikan');S.money-=100000;S.d[S.veh]=0;toast('🔧 Diperbaiki! -'+rp(100000))}
+$('bE').onclick=act;$('bV').onclick=()=>{CM^=1;toast(CM?'📷 Sudut pandang orang pertama':'📷 Kamera di belakang (ala GTA)')};$('bR').onclick=repair;$('bG').onclick=()=>{if(!S.over)garage()};
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{K[k]=1;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>K[k]=0))});
+const KM={ArrowUp:'u',w:'u',ArrowDown:'d',s:'d',ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r'};
+addEventListener('keydown',e=>{const k=KM[e.key];if(k)K[k]=1;if(e.key=='e')act();if(e.key=='r')repair();if(e.key=='v')$('bV').onclick();if(e.key=='g'&&!S.over)($('ov').style.display=='flex'?closeOv():garage())});
+addEventListener('keyup',e=>{const k=KM[e.key];if(k)K[k]=0});
+init();show('<h2>🚚 Mivanes Cargo</h2><p>Ambil muatan 🟡, antar ke tujuan 🟢 sebelum waktu habis. Tiap antar: <b>Rp10.000.000</b> + <b>10 skor</b>.</p><p>▲▼◀▶ / WASD = gerak · <b>E</b> = turun/naik mobil · <b>R</b> = perbaikan ('+rp(100000)+') · <b>G</b> = garasi · <b>V</b> / 📷 = ganti kamera (belakang / sudut pandang mata). Jalan kaki: ◀▶ = putar badan.<br>Tiap 3 pengantaran naik level &amp; buka 1 negara tetangga.</p><button class=bt onclick="closeOv()">Mulai</button>');
+requestAnimationFrame(loop);
+</script></body></html>
